@@ -33,7 +33,7 @@ jobs:
 
       - name: Sync latest Neo-Kosala MP4 from Google Drive to Instagram & Facebook
         env:
-          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID || '1v5oYtTwZTeByUpusmrUECNvuZrIe-M_P' }}
           GDRIVE_API_KEY: ${{ secrets.GDRIVE_API_KEY }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
