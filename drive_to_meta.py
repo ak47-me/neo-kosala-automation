@@ -1,0 +1,303 @@
+import os
+import re
+import json
+import time
+import subprocess
+from pathlib import Path
+import requests
+
+STATE_PATH = Path(os.environ.get("POSTED_STATE", "episodes/posted_drive_ids.json"))
+DOWNLOAD_DIR = Path("build")
+DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+FOLDER_ID = os.environ.get("GDRIVE_FOLDER_ID", "").strip()
+DRIVE_API_KEY = os.environ.get("GDRIVE_API_KEY", "").strip()
+
+IG_USER_ID = os.environ.get("IG_USER_ID", "").strip()
+IG_ACCESS_TOKEN = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+FB_PAGE_ID = os.environ.get("FB_PAGE_ID", "").strip()
+FB_PAGE_ACCESS_TOKEN = os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip()
+GH_TOKEN = os.environ.get("GH_TOKEN", "").strip()
+GH_REPO = os.environ.get("GITHUB_REPOSITORY", "ak47-me/neo-kosala-automation").strip()
+GRAPH_BASE = "https://graph.facebook.com/v21.0"
+
+
+def load_posted():
+    if STATE_PATH.exists():
+        try:
+            data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                return data
+        except Exception:
+            pass
+    return []
+
+
+def save_posted(posted_ids):
+    STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    STATE_PATH.write_text(json.dumps(posted_ids, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def list_drive_mp4s_via_api(folder_id, api_key):
+    url = "https://www.googleapis.com/drive/v3/files"
+    params = {
+        "q": f"'{folder_id}' in parents and trashed = false and mimeType = 'video/mp4'",
+        "fields": "files(id,name,createdTime,size)",
+        "orderBy": "createdTime asc",
+        "key": api_key,
+        "pageSize": 100,
+    }
+    r = requests.get(url, params=params, timeout=30)
+    r.raise_for_status()
+    return r.json().get("files", [])
+
+
+def list_drive_mp4s_via_public_page(folder_id):
+    """Fallback listing for a public Drive folder without needing a Drive API key."""
+    url = f"https://drive.google.com/embeddedfolderview?id={folder_id}#list"
+    r = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
+    r.raise_for_status()
+    html = r.text
+    files = []
+    seen = set()
+    # Match embeddedfolderview entry blocks
+    for m in re.finditer(r'id="entry-([a-zA-Z0-9_-]+)".*?<div class="flip-entry-title">([^<]+)</div>', html, re.S):
+        fid, name = m.group(1), m.group(2).strip()
+        if fid in seen:
+            continue
+        if name.lower().endswith(".mp4") and "[old" not in name.lower():
+            seen.add(fid)
+            files.append({"id": fid, "name": name})
+    # Sort naturally so Part 1 < Part 2 < Part 3 < Part 10
+    def sort_key(item):
+        nums = re.findall(r"\d+", item["name"])
+        return [int(n) for n in nums] if nums else [999999]
+    files.sort(key=sort_key)
+    return files
+
+
+def download_drive_file(file_id, dst_path):
+    url = f"https://drive.usercontent.google.com/download?id={file_id}&export=download&confirm=t"
+    with requests.get(url, stream=True, timeout=120, allow_redirects=True) as r:
+        r.raise_for_status()
+        ct = r.headers.get("Content-Type", "")
+        if "text/html" in ct.lower():
+            raise RuntimeError(
+                f"Google Drive returned HTML instead of MP4 for file {file_id}. "
+                "Make sure the folder and files are shared as 'Anyone with the link: Viewer'."
+            )
+        with open(dst_path, "wb") as f:
+            for chunk in r.iter_content(chunk_size=1024 * 256):
+                if chunk:
+                    f.write(chunk)
+    return dst_path
+
+
+def find_matching_cover(folder_id, video_name, api_key):
+    """Optional: look for a Cover PNG/JPG in the same Drive folder matching the Part number."""
+    m = re.search(r"(?:part|ep|episode)\s*[-_]?\s*(\d+)", video_name, re.I)
+    if not m:
+        return None
+    part_num = m.group(1)
+    entries = []
+    if api_key:
+        r = requests.get(
+            "https://www.googleapis.com/drive/v3/files",
+            params={
+                "q": f"'{folder_id}' in parents and trashed = false and (mimeType = 'image/png' or mimeType = 'image/jpeg')",
+                "fields": "files(id,name)",
+                "key": api_key,
+                "pageSize": 100,
+            },
+            timeout=30,
+        )
+        if r.status_code == 200:
+            entries = r.json().get("files", [])
+    else:
+        r = requests.get(f"https://drive.google.com/embeddedfolderview?id={folder_id}#list", timeout=30)
+        if r.status_code == 200:
+            for mm in re.finditer(r'id="entry-([a-zA-Z0-9_-]+)".*?<div class="flip-entry-title">([^<]+)</div>', r.text, re.S):
+                entries.append({"id": mm.group(1), "name": mm.group(2).strip()})
+    pat = re.compile(rf"(?:part|ep|episode)\s*[-_]?\s*0*{part_num}(?!\d)", re.I)
+    for e in entries:
+        nm = e["name"].lower()
+        if nm.endswith((".png", ".jpg", ".jpeg")) and pat.search(nm):
+            raw = DOWNLOAD_DIR / f"cover_raw_{e['id']}{Path(nm).suffix}"
+            jpg = DOWNLOAD_DIR / "cover.jpg"
+            try:
+                download_drive_file(e["id"], raw)
+                subprocess.run(
+                    ["ffmpeg", "-y", "-i", str(raw), "-vf", "scale=1080:-2", "-q:v", "3", str(jpg)],
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                return jpg
+            except Exception as exc:
+                print(f"Note: matching cover skipped ({exc})")
+    return None
+
+
+def make_caption(filename):
+    base = Path(filename).stem
+    base = base.replace("#Shorts", "").replace("#Reels", "").strip(" -_|")
+    return (
+        f"{base} #Reels\n\n"
+        "Neo-Kosala — साल 2099 की cyberpunk रामायण! अगला भाग जल्द आ रहा है!\n\n"
+        "#NeoKosala #RochakTales #HindiAnime #CyberpunkIndia #ReelsIndia"
+    )[:2200]
+
+
+def upload_to_release(files_to_upload, tag="latest-drive-reel"):
+    if not GH_TOKEN:
+        raise RuntimeError("Missing GH_TOKEN for GitHub Release hosting.")
+    hdrs = {"Authorization": f"Bearer {GH_TOKEN}", "Accept": "application/vnd.github+json"}
+    r = requests.get(f"https://api.github.com/repos/{GH_REPO}/releases/tags/{tag}", headers=hdrs, timeout=30)
+    if r.status_code == 200:
+        rel = r.json()
+    else:
+        cr = requests.post(
+            f"https://api.github.com/repos/{GH_REPO}/releases",
+            headers=hdrs,
+            json={"tag_name": tag, "name": "Latest Drive Reel", "body": "Rolling public Drive sync media for Instagram Reels."},
+            timeout=30,
+        )
+        cr.raise_for_status()
+        rel = cr.json()
+
+    urls = {}
+    upload_url = rel["upload_url"].split("{", 1)[0]
+    for asset_name, path, ctype in files_to_upload:
+        for a in rel.get("assets", []):
+            if a["name"] == asset_name:
+                requests.delete(f"https://api.github.com/repos/{GH_REPO}/releases/assets/{a['id']}", headers=hdrs, timeout=30)
+        with open(path, "rb") as f:
+            up = requests.post(upload_url, params={"name": asset_name}, headers={**hdrs, "Content-Type": ctype}, data=f, timeout=180)
+        up.raise_for_status()
+        urls[asset_name] = up.json()["browser_download_url"]
+    return urls
+
+
+def publish_facebook(video_path, cover_jpg, caption):
+    if not FB_PAGE_ID or not FB_PAGE_ACCESS_TOKEN:
+        print("Skipping Facebook: FB_PAGE_ID or FB_PAGE_ACCESS_TOKEN not set.")
+        return False
+    fsize = video_path.stat().st_size
+    s = requests.post(f"{GRAPH_BASE}/{FB_PAGE_ID}/video_reels", data={"upload_phase": "start", "access_token": FB_PAGE_ACCESS_TOKEN}, timeout=60)
+    if s.status_code != 200:
+        raise RuntimeError(f"FB start failed ({s.status_code}): {s.text}")
+    sd = s.json()
+    vid, up_url = sd["video_id"], sd["upload_url"]
+    with open(video_path, "rb") as vf:
+        u = requests.post(up_url, headers={"Authorization": f"OAuth {FB_PAGE_ACCESS_TOKEN}", "offset": "0", "file_size": str(fsize)}, data=vf, timeout=180)
+    if u.status_code != 200:
+        raise RuntimeError(f"FB upload failed ({u.status_code}): {u.text}")
+    fin = requests.post(
+        f"{GRAPH_BASE}/{FB_PAGE_ID}/video_reels",
+        data={"access_token": FB_PAGE_ACCESS_TOKEN, "video_id": vid, "upload_phase": "finish", "video_state": "PUBLISHED", "description": caption},
+        timeout=60,
+    )
+    if fin.status_code != 200:
+        raise RuntimeError(f"FB publish failed ({fin.status_code}): {fin.text}")
+    print(f"SUCCESS FB REEL! video_id={vid}")
+    if cover_jpg and cover_jpg.exists():
+        time.sleep(5)
+        with open(cover_jpg, "rb") as cf:
+            tr = requests.post(
+                f"{GRAPH_BASE}/{vid}/thumbnails",
+                data={"access_token": FB_PAGE_ACCESS_TOKEN, "is_preferred": "true"},
+                files={"source": ("cover.jpg", cf, "image/jpeg")},
+                timeout=60,
+            )
+        print(f"FB cover resp ({tr.status_code}): {tr.text}")
+    return True
+
+
+def publish_instagram(video_url, cover_url, caption):
+    if not IG_USER_ID or not IG_ACCESS_TOKEN:
+        print("Skipping Instagram: IG_USER_ID or IG_ACCESS_TOKEN not set.")
+        return False
+    payload = {
+        "media_type": "REELS",
+        "video_url": video_url,
+        "caption": caption,
+        "share_to_feed": "true",
+        "access_token": IG_ACCESS_TOKEN,
+    }
+    if cover_url:
+        payload["cover_url"] = cover_url
+    c = requests.post(f"{GRAPH_BASE}/{IG_USER_ID}/media", data=payload, timeout=60)
+    if c.status_code != 200:
+        raise RuntimeError(f"IG create failed ({c.status_code}): {c.text}")
+    cid = c.json()["id"]
+    print(f"IG container created: {cid}")
+    for i in range(1, 31):
+        time.sleep(10)
+        st = requests.get(f"{GRAPH_BASE}/{cid}", params={"fields": "status_code,status", "access_token": IG_ACCESS_TOKEN}, timeout=30)
+        d = st.json() if st.status_code == 200 else {}
+        code = d.get("status_code")
+        print(f"[IG Poll {i}/30] {code} ({d.get('status')})")
+        if code == "FINISHED":
+            break
+        if code in ("ERROR", "EXPIRED"):
+            raise RuntimeError(f"IG rejected video ({code}): {d}")
+    pub = requests.post(f"{GRAPH_BASE}/{IG_USER_ID}/media_publish", data={"creation_id": cid, "access_token": IG_ACCESS_TOKEN}, timeout=60)
+    if pub.status_code != 200:
+        raise RuntimeError(f"IG publish failed ({pub.status_code}): {pub.text}")
+    mid = pub.json()["id"]
+    print(f"SUCCESS IG REEL! media_id={mid}")
+    return True
+
+
+def main():
+    if not FOLDER_ID:
+        print("SKIP: GDRIVE_FOLDER_ID secret not set yet. Share 'Rochak Tale Auto' as 'Anyone with link: Viewer' and add GDRIVE_FOLDER_ID.")
+        return
+
+    print(f"Scanning Google Drive folder {FOLDER_ID} ...")
+    files = list_drive_mp4s_via_api(FOLDER_ID, DRIVE_API_KEY) if DRIVE_API_KEY else list_drive_mp4s_via_public_page(FOLDER_ID)
+    print(f"Found {len(files)} MP4 file(s) in Drive folder.")
+    posted = load_posted()
+    pending = [f for f in files if f["id"] not in posted]
+    if not pending:
+        print("No new unposted MP4 videos in Drive right now.")
+        return
+
+    target = pending[0]
+    print(f"Next unposted Drive video: {target['name']} (id={target['id']})")
+    mp4_path = DOWNLOAD_DIR / "drive_reel.mp4"
+    download_drive_file(target["id"], mp4_path)
+    cover_jpg = find_matching_cover(FOLDER_ID, target["name"], DRIVE_API_KEY)
+    caption = make_caption(target["name"])
+
+    errors = []
+    # Instagram
+    if IG_USER_ID and IG_ACCESS_TOKEN:
+        try:
+            assets = [("output.mp4", mp4_path, "video/mp4")]
+            if cover_jpg and cover_jpg.exists():
+                assets.append(("cover.jpg", cover_jpg, "image/jpeg"))
+            urls = upload_to_release(assets)
+            publish_instagram(urls["output.mp4"], urls.get("cover.jpg", ""), caption)
+        except Exception as exc:
+            print(f"INSTAGRAM ERROR: {exc}")
+            errors.append(f"Instagram: {exc}")
+
+    # Facebook
+    if FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN:
+        try:
+            publish_facebook(mp4_path, cover_jpg, caption)
+        except Exception as exc:
+            print(f"FACEBOOK ERROR: {exc}")
+            errors.append(f"Facebook: {exc}")
+
+    if not errors:
+        posted.append(target["id"])
+        save_posted(posted)
+        print(f"Marked posted in {STATE_PATH}: {target['id']}")
+    else:
+        raise RuntimeError(" | ".join(errors))
+
+
+if __name__ == "__main__":
+    main()
