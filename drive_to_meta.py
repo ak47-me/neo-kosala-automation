@@ -271,14 +271,17 @@ def main():
     caption = make_caption(target["name"])
 
     errors = []
-    # Instagram
+    # Instagram — use direct public Google Drive URL (proven reliable, no GitHub Release timeout!)
     if IG_USER_ID and IG_ACCESS_TOKEN:
         try:
-            assets = [("output.mp4", mp4_path, "video/mp4")]
-            if cover_jpg and cover_jpg.exists():
-                assets.append(("cover.jpg", cover_jpg, "image/jpeg"))
-            urls = upload_to_release(assets)
-            publish_instagram(urls["output.mp4"], urls.get("cover.jpg", ""), caption)
+            direct_drive_url = f"https://drive.usercontent.google.com/download?id={target['id']}&export=download&confirm=t"
+            cover_url = ""
+            if cover_jpg and cover_jpg.exists() and GH_TOKEN:
+                try:
+                    cover_url = upload_to_release([("cover.jpg", cover_jpg, "image/jpeg")]).get("cover.jpg", "")
+                except Exception as cexc:
+                    print(f"Note: cover upload skipped ({cexc})")
+            publish_instagram(direct_drive_url, cover_url, caption)
         except Exception as exc:
             print(f"INSTAGRAM ERROR: {exc}")
             errors.append(f"Instagram: {exc}")
