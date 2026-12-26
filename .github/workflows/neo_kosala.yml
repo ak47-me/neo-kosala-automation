@@ -15,10 +15,11 @@ on:
         description: "Upload to YouTube Shorts (Rochak Tales)? (true/false)"
         required: false
         default: "true"
-  schedule:
-    # Neo-Kosala: Roz dopahar 12:00 PM IST (06:30 UTC) aur shaam 6:00 PM IST (12:30 UTC)
-    - cron: "30 6 * * *"
-    - cron: "30 12 * * *"
+  # PAUSED: cron disabled so template render_short.py stops posting mismatched videos.
+  # Use workflow_dispatch manually, or switch to Google Drive sync for real anime MP4s.
+  # schedule:
+  #   - cron: "30 6 * * *"
+  #   - cron: "30 12 * * *"
 
 permissions:
   contents: write
