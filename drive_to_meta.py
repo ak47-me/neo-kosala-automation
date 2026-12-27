@@ -316,12 +316,12 @@ def main():
     pending = [f for f in files if not is_fully_done(posted.get(f["id"], {}))]
     if not pending:
         print("No new unposted MP4 videos in Drive right now.")
-        btns = [[{"text": "🚀 अभी दोबारा चेक / POST करें", "url": WORKFLOW_URL}]]
+        btns = [[{"text": "🚀 अभी दोबारा चेक / POST करें", "callback_data": "run:neo"}], [{"text": "📊 स्टेटस", "callback_data": "status:all"}]]
         if DRIVE_URL:
             btns.append([{"text": "📂 Rochak Tale Auto Drive", "url": DRIVE_URL}])
         send_telegram(
             "⚠️ Neo-Kosala: अभी Google Drive फ़ोल्डर में कोई नया पार्ट MP4 नहीं मिला।\n"
-            "नया पार्ट आते ही नीचे बटन से तुरंत POST चला सकते हैं।",
+            "नया पार्ट आते ही नीचे बटन दबाते ही यहीं से POST शुरू हो जाएगा।",
             btns,
         )
         return
@@ -366,7 +366,7 @@ def main():
     print(f"Saved state in {STATE_PATH}: {rec}")
     if errors:
         err_short = "\n".join(f"• {e[:220]}" for e in errors)
-        btns = [[{"text": "🚀 अभी Retry / POST करें", "url": WORKFLOW_URL}]]
+        btns = [[{"text": "🚀 अभी Retry / POST करें", "callback_data": "run:neo"}], [{"text": "📊 स्टेटस", "callback_data": "status:all"}]]
         if DRIVE_URL:
             btns.append([{"text": "📂 Drive फ़ोल्डर खोलें", "url": DRIVE_URL}])
         send_telegram(
