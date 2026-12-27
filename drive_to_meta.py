@@ -1,5 +1,6 @@
 import os
 import re
+import html
 import json
 import time
 import subprocess
@@ -26,16 +27,18 @@ def load_posted():
     if STATE_PATH.exists():
         try:
             data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
-            if isinstance(data, list):
+            if isinstance(data, dict):
                 return data
+            if isinstance(data, list):
+                return {fid: {"facebook": True, "instagram": True} for fid in data}
         except Exception:
             pass
-    return []
+    return {}
 
 
-def save_posted(posted_ids):
+def save_posted(posted_map):
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    STATE_PATH.write_text(json.dumps(posted_ids, ensure_ascii=False, indent=2), encoding="utf-8")
+    STATE_PATH.write_text(json.dumps(posted_map, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def list_drive_mp4s_via_api(folder_id, api_key):
@@ -57,12 +60,11 @@ def list_drive_mp4s_via_public_page(folder_id):
     url = f"https://drive.google.com/embeddedfolderview?id={folder_id}#list"
     r = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
     r.raise_for_status()
-    html = r.text
     files = []
     seen = set()
     # Match embeddedfolderview entry blocks
-    for m in re.finditer(r'id="entry-([a-zA-Z0-9_-]+)".*?<div class="flip-entry-title">([^<]+)</div>', html, re.S):
-        fid, name = m.group(1), m.group(2).strip()
+    for m in re.finditer(r'id="entry-([a-zA-Z0-9_-]+)".*?<div class="flip-entry-title">([^<]+)</div>', r.text, re.S):
+        fid, name = m.group(1), html.unescape(m.group(2)).strip()
         if fid in seen:
             continue
         if name.lower().endswith(".mp4") and "[old" not in name.lower():
@@ -117,7 +119,7 @@ def find_matching_cover(folder_id, video_name, api_key):
         r = requests.get(f"https://drive.google.com/embeddedfolderview?id={folder_id}#list", timeout=30)
         if r.status_code == 200:
             for mm in re.finditer(r'id="entry-([a-zA-Z0-9_-]+)".*?<div class="flip-entry-title">([^<]+)</div>', r.text, re.S):
-                entries.append({"id": mm.group(1), "name": mm.group(2).strip()})
+                entries.append({"id": mm.group(1), "name": html.unescape(mm.group(2)).strip()})
     pat = re.compile(rf"(?:part|ep|episode)\s*[-_]?\s*0*{part_num}(?!\d)", re.I)
     for e in entries:
         nm = e["name"].lower()
@@ -249,6 +251,14 @@ def publish_instagram(video_url, cover_url, caption):
     return True
 
 
+def is_fully_done(record):
+    if IG_USER_ID and IG_ACCESS_TOKEN and not record.get("instagram"):
+        return False
+    if FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN and not record.get("facebook"):
+        return False
+    return bool(record.get("instagram") or record.get("facebook"))
+
+
 def main():
     if not FOLDER_ID:
         print("SKIP: GDRIVE_FOLDER_ID secret not set yet. Share 'Rochak Tale Auto' as 'Anyone with link: Viewer' and add GDRIVE_FOLDER_ID.")
@@ -258,23 +268,25 @@ def main():
     files = list_drive_mp4s_via_api(FOLDER_ID, DRIVE_API_KEY) if DRIVE_API_KEY else list_drive_mp4s_via_public_page(FOLDER_ID)
     print(f"Found {len(files)} MP4 file(s) in Drive folder.")
     posted = load_posted()
-    pending = [f for f in files if f["id"] not in posted]
+    pending = [f for f in files if not is_fully_done(posted.get(f["id"], {}))]
     if not pending:
         print("No new unposted MP4 videos in Drive right now.")
         return
 
     target = pending[0]
-    print(f"Next unposted Drive video: {target['name']} (id={target['id']})")
+    fid = target["id"]
+    rec = posted.get(fid, {"name": target["name"], "instagram": False, "facebook": False})
+    print(f"Next unposted Drive video: {target['name']} (id={fid}) status={rec}")
     mp4_path = DOWNLOAD_DIR / "drive_reel.mp4"
-    download_drive_file(target["id"], mp4_path)
+    download_drive_file(fid, mp4_path)
     cover_jpg = find_matching_cover(FOLDER_ID, target["name"], DRIVE_API_KEY)
     caption = make_caption(target["name"])
 
     errors = []
     # Instagram — use direct public Google Drive URL (proven reliable, no GitHub Release timeout!)
-    if IG_USER_ID and IG_ACCESS_TOKEN:
+    if IG_USER_ID and IG_ACCESS_TOKEN and not rec.get("instagram"):
         try:
-            direct_drive_url = f"https://drive.usercontent.google.com/download?id={target['id']}&export=download&confirm=t"
+            direct_drive_url = f"https://drive.usercontent.google.com/download?id={fid}&export=download&confirm=t"
             cover_url = ""
             if cover_jpg and cover_jpg.exists() and GH_TOKEN:
                 try:
@@ -282,23 +294,24 @@ def main():
                 except Exception as cexc:
                     print(f"Note: cover upload skipped ({cexc})")
             publish_instagram(direct_drive_url, cover_url, caption)
+            rec["instagram"] = True
         except Exception as exc:
             print(f"INSTAGRAM ERROR: {exc}")
             errors.append(f"Instagram: {exc}")
 
     # Facebook
-    if FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN:
+    if FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN and not rec.get("facebook"):
         try:
             publish_facebook(mp4_path, cover_jpg, caption)
+            rec["facebook"] = True
         except Exception as exc:
             print(f"FACEBOOK ERROR: {exc}")
             errors.append(f"Facebook: {exc}")
 
-    if not errors:
-        posted.append(target["id"])
-        save_posted(posted)
-        print(f"Marked posted in {STATE_PATH}: {target['id']}")
-    else:
+    posted[fid] = rec
+    save_posted(posted)
+    print(f"Saved state in {STATE_PATH}: {rec}")
+    if errors:
         raise RuntimeError(" | ".join(errors))
 
 
