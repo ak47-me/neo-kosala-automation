@@ -20,7 +20,33 @@ FB_PAGE_ID = os.environ.get("FB_PAGE_ID", "").strip()
 FB_PAGE_ACCESS_TOKEN = os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip()
 GH_TOKEN = os.environ.get("GH_TOKEN", "").strip()
 GH_REPO = os.environ.get("GITHUB_REPOSITORY", "ak47-me/neo-kosala-automation").strip()
+TG_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TG_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 GRAPH_BASE = "https://graph.facebook.com/v21.0"
+WORKFLOW_URL = f"https://github.com/{GH_REPO}/actions/workflows/neo_kosala.yml"
+DRIVE_URL = f"https://drive.google.com/drive/folders/{FOLDER_ID}" if FOLDER_ID else ""
+
+
+def send_telegram(text, buttons=None):
+    """Send Hindi status alert with optional inline buttons. Silently skips if secrets not set."""
+    if not TG_BOT_TOKEN or not TG_CHAT_ID:
+        return
+    payload = {
+        "chat_id": TG_CHAT_ID,
+        "text": text[:3900],
+        "disable_web_page_preview": True,
+    }
+    if buttons:
+        payload["reply_markup"] = json.dumps({"inline_keyboard": buttons})
+    try:
+        r = requests.post(
+            f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage",
+            data=payload,
+            timeout=20,
+        )
+        print(f"Telegram alert HTTP {r.status_code}")
+    except Exception as exc:
+        print(f"Note: Telegram alert failed ({exc})")
 
 
 def load_posted():
@@ -231,7 +257,7 @@ def publish_facebook(video_path, cover_jpg, caption):
                 timeout=60,
             )
         print(f"FB cover resp ({tr.status_code}): {tr.text}")
-    return True
+    return vid
 
 
 def publish_instagram(video_url, cover_url, caption):
@@ -267,7 +293,7 @@ def publish_instagram(video_url, cover_url, caption):
         raise RuntimeError(f"IG publish failed ({pub.status_code}): {pub.text}")
     mid = pub.json()["id"]
     print(f"SUCCESS IG REEL! media_id={mid}")
-    return True
+    return mid
 
 
 def is_fully_done(record):
@@ -290,6 +316,14 @@ def main():
     pending = [f for f in files if not is_fully_done(posted.get(f["id"], {}))]
     if not pending:
         print("No new unposted MP4 videos in Drive right now.")
+        btns = [[{"text": "🚀 अभी दोबारा चेक / POST करें", "url": WORKFLOW_URL}]]
+        if DRIVE_URL:
+            btns.append([{"text": "📂 Rochak Tale Auto Drive", "url": DRIVE_URL}])
+        send_telegram(
+            "⚠️ Neo-Kosala: अभी Google Drive फ़ोल्डर में कोई नया पार्ट MP4 नहीं मिला।\n"
+            "नया पार्ट आते ही नीचे बटन से तुरंत POST चला सकते हैं।",
+            btns,
+        )
         return
 
     target = pending[0]
@@ -321,8 +355,8 @@ def main():
     # Facebook
     if FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN and not rec.get("facebook"):
         try:
-            publish_facebook(mp4_path, cover_jpg, caption)
-            rec["facebook"] = True
+            fb_vid = publish_facebook(mp4_path, cover_jpg, caption)
+            rec["facebook"] = fb_vid if fb_vid else True
         except Exception as exc:
             print(f"FACEBOOK ERROR: {exc}")
             errors.append(f"Facebook: {exc}")
@@ -331,7 +365,31 @@ def main():
     save_posted(posted)
     print(f"Saved state in {STATE_PATH}: {rec}")
     if errors:
+        err_short = "\n".join(f"• {e[:220]}" for e in errors)
+        btns = [[{"text": "🚀 अभी Retry / POST करें", "url": WORKFLOW_URL}]]
+        if DRIVE_URL:
+            btns.append([{"text": "📂 Drive फ़ोल्डर खोलें", "url": DRIVE_URL}])
+        send_telegram(
+            f"❌ Neo-Kosala पोस्ट अधूरा / फेल!\n"
+            f"फ़ाइल: {target['name']}\n\n"
+            f"IG: {'✅' if rec.get('instagram') else '❌'} | "
+            f"FB: {'✅' if rec.get('facebook') else '❌'}\n\n"
+            f"कारण:\n{err_short}",
+            btns,
+        )
         raise RuntimeError(" | ".join(errors))
+    else:
+        row = []
+        if isinstance(rec.get("facebook"), str) and rec.get("facebook"):
+            row.append({"text": "📘 Facebook", "url": f"https://www.facebook.com/reel/{rec['facebook']}/"})
+        row.append({"text": "📸 Instagram (@rochak.tales)", "url": "https://www.instagram.com/rochak.tales/"})
+        send_telegram(
+            f"✅ Neo-Kosala नया पार्ट LIVE हो गया!\n"
+            f"फ़ाइल: {target['name']}\n"
+            f"IG: {'✅' if rec.get('instagram') else '⏭️'} | "
+            f"FB: {'✅' if rec.get('facebook') else '⏭️'}",
+            [row],
+        )
 
 
 if __name__ == "__main__":
