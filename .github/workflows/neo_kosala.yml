@@ -3,9 +3,9 @@ name: Rochak Tales Drive Sync (Instagram + Facebook)
 on:
   workflow_dispatch:
   schedule:
-    # Check Google Drive 'Rochak Tale Auto' shortly after Make.com runs (12:15 PM & 6:15 PM IST)
-    - cron: "45 6 * * *"
-    - cron: "45 12 * * *"
+    # Trigger 30 min early to absorb GitHub free-tier cron lag (targets ~12:15 PM & ~6:15 PM IST)
+    - cron: "15 6 * * *"
+    - cron: "15 12 * * *"
 
 permissions:
   contents: write

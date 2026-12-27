@@ -19,6 +19,7 @@
 - कवर इमेज: `Neo-Kosala_Part6_Cover_Final.png` *(नाम में `Part 6` या `Part6` होना ज़रूरी है ताकि FB/IG पर अपने आप कवर लगे!)*
 
 ## 4. पक्के कैरेक्टर और विज़ुअल नियम (बदलें नहीं)
+- **आउटरो डायलॉग (ज़रूरी):** कभी भी `"आज शाम 6 बजे"` या `"कल दोपहर 12 बजे"` न बोलें — हमेशा समय-मुक्त लाइन बोलें: **`"आगे की कहानी देखिए अगले एपिसोड में! जुड़े रहने के लिए फॉलो करें।"`**
 - **मास्टर स्टाइल:** 9:16 vertical (1080×1920), 24fps, **Orus (hi-IN)** dramatic narration, Year 2099 cyberpunk Ramayana anime, पतली गोल्डन बॉर्डर, टॉप-राइट सर्कुलर `"RT"` बैज, टॉप बैनर `"रोचक टेल्स • NEO-KOSALA"`, नीचे `"@rochak.tales"`।
 - **RAGHAV:** messy dark-brown hair, amber eyes, माथे पर चमकता गोल्डन होलोग्राफिक तिलक सर्किट, black & royal-gold armored trench coat, plasma rail-bow **`Kodanda-X`** (golden lightning arrow)।
 - **LAKSHYA:** spiky black hair, charcoal-silver cyber armor with cyan trim, glowing mercury electro-blade।
