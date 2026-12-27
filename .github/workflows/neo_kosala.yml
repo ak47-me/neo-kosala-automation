@@ -2,6 +2,15 @@ name: Rochak Tales Drive Sync (Instagram + Facebook)
 
 on:
   workflow_dispatch:
+    inputs:
+      upload_to_facebook:
+        description: "Publish Drive video to Facebook Page Reels? (true/false)"
+        required: false
+        default: "true"
+      upload_to_instagram:
+        description: "Publish Drive video to Instagram Reels? (true/false)"
+        required: false
+        default: "true"
   schedule:
     # Trigger 30 min early to absorb GitHub free-tier cron lag (targets ~12:15 PM & ~6:15 PM IST)
     - cron: "15 6 * * *"
@@ -42,6 +51,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ENABLE_FB: ${{ github.event_name == 'schedule' && 'true' || github.event.inputs.upload_to_facebook || 'true' }}
+          ENABLE_IG: ${{ github.event_name == 'schedule' && 'true' || github.event.inputs.upload_to_instagram || 'true' }}
         run: python drive_to_meta.py
 
       - name: Save posted Drive IDs back to repo

@@ -18,6 +18,8 @@ IG_USER_ID = os.environ.get("IG_USER_ID", "").strip()
 IG_ACCESS_TOKEN = os.environ.get("IG_ACCESS_TOKEN", "").strip()
 FB_PAGE_ID = os.environ.get("FB_PAGE_ID", "").strip()
 FB_PAGE_ACCESS_TOKEN = os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip()
+ENABLE_IG = os.environ.get("ENABLE_IG", "true").strip().lower() == "true"
+ENABLE_FB = os.environ.get("ENABLE_FB", "true").strip().lower() == "true"
 GH_TOKEN = os.environ.get("GH_TOKEN", "").strip()
 GH_REPO = os.environ.get("GITHUB_REPOSITORY", "ak47-me/neo-kosala-automation").strip()
 TG_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -297,9 +299,9 @@ def publish_instagram(video_url, cover_url, caption):
 
 
 def is_fully_done(record):
-    if IG_USER_ID and IG_ACCESS_TOKEN and not record.get("instagram"):
+    if ENABLE_IG and IG_USER_ID and IG_ACCESS_TOKEN and not record.get("instagram"):
         return False
-    if FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN and not record.get("facebook"):
+    if ENABLE_FB and FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN and not record.get("facebook"):
         return False
     return bool(record.get("instagram") or record.get("facebook"))
 
@@ -337,7 +339,7 @@ def main():
 
     errors = []
     # Instagram — use direct public Google Drive URL (proven reliable, no GitHub Release timeout!)
-    if IG_USER_ID and IG_ACCESS_TOKEN and not rec.get("instagram"):
+    if ENABLE_IG and IG_USER_ID and IG_ACCESS_TOKEN and not rec.get("instagram"):
         try:
             direct_drive_url = f"https://drive.usercontent.google.com/download?id={fid}&export=download&confirm=t"
             cover_url = ""
@@ -346,14 +348,14 @@ def main():
                     cover_url = upload_to_release([("cover.jpg", cover_jpg, "image/jpeg")]).get("cover.jpg", "")
                 except Exception as cexc:
                     print(f"Note: cover upload skipped ({cexc})")
-            publish_instagram(direct_drive_url, cover_url, caption)
-            rec["instagram"] = True
+            ig_mid = publish_instagram(direct_drive_url, cover_url, caption)
+            rec["instagram"] = ig_mid if ig_mid else True
         except Exception as exc:
             print(f"INSTAGRAM ERROR: {exc}")
             errors.append(f"Instagram: {exc}")
 
     # Facebook
-    if FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN and not rec.get("facebook"):
+    if ENABLE_FB and FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN and not rec.get("facebook"):
         try:
             fb_vid = publish_facebook(mp4_path, cover_jpg, caption)
             rec["facebook"] = fb_vid if fb_vid else True
@@ -366,7 +368,13 @@ def main():
     print(f"Saved state in {STATE_PATH}: {rec}")
     if errors:
         err_short = "\n".join(f"• {e[:220]}" for e in errors)
-        btns = [[{"text": "🚀 अभी Retry / POST करें", "callback_data": "run:neo"}], [{"text": "📊 स्टेटस", "callback_data": "status:all"}]]
+        btns = [
+            [{"text": "🚀 दोनों Retry करें", "callback_data": "run:neo:all"}],
+            [
+                {"text": "📘 सिर्फ़ FB", "callback_data": "run:neo:fb"},
+                {"text": "📸 सिर्फ़ IG", "callback_data": "run:neo:ig"},
+            ],
+        ]
         if DRIVE_URL:
             btns.append([{"text": "📂 Drive फ़ोल्डर खोलें", "url": DRIVE_URL}])
         send_telegram(
