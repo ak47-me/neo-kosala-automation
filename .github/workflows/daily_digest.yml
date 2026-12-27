@@ -1,0 +1,29 @@
+name: Daily Neo-Kosala Analytics & Comments Digest
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Roz raat 9:15 PM IST (15:45 UTC) Telegram par analytics + comments report
+    - cron: "45 15 * * *"
+
+jobs:
+  analytics-and-comments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - name: Send Neo-Kosala Analytics & Comments Digest to Telegram
+        env:
+          SERIES_NAME: "Neo-Kosala"
+          CB_KEY: "neo"
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID || '1v5oYtTwZTeByUpusmrUECNvuZrIe-M_P' }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python daily_digest.py
