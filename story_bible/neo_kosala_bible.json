@@ -1,0 +1,132 @@
+{
+  "universe": "Neo-Kosala",
+  "brand_name": "Rochak Tales",
+  "series_title": "Neo-Kosala (रामायण 2099)",
+  "setting": "Neo-Kosala 2099 — Futuristic Cyberpunk Reimagining of Ramayana",
+  "genre": "Cyberpunk Sci-Fi Mythological Anime",
+  "handle_instagram": "@rochak.tales",
+  "facebook_page": "rochak tales",
+  "youtube_channel": "https://www.youtube.com/@rochak-tale",
+  "github_repo": "ak47-me/neo-kosala-automation",
+  "google_drive_folder_id": "1v5oYtTwZTeByUpusmrUECNvuZrIe-M_P",
+  "google_drive_folder_url": "https://drive.google.com/drive/folders/1v5oYtTwZTeByUpusmrUECNvuZrIe-M_P?usp=sharing",
+  "automation_mode": "Direct Google Drive Sync (drive_to_meta.py) — posts the exact real anime MP4 + matching cover image from Google Drive to Instagram Reels & Facebook Page Reels. YouTube is handled separately by Make.com (do not disable).",
+  "schedule_ist": [
+    "12:15 PM IST (cron: 45 6 * * *)",
+    "6:15 PM IST (cron: 45 12 * * *)"
+  ],
+  "visual_style": {
+    "aspect_ratio": "9:16",
+    "resolution": "1080x1920",
+    "fps": 24,
+    "voice_style": "Orus (hi-IN) dramatic deep mythological cyberpunk Hindi narration",
+    "art_style": "Dark atmospheric cyberpunk sci-fi anime blending futuristic Indian royal gold-and-black cyber armor with rain-soaked neon megacities, glowing golden holographic tilak/circuitry, crimson enemy holograms, cinematic cel-shading",
+    "master_style_prompt": "high-budget Year 2099 cyberpunk Ramayana anime key art, futuristic Indian neo-mythological aesthetic, sleek black-and-gold cybernetic armor, glowing golden holographic circuitry and lightning, moody rain-soaked dark skyline, crisp anime linework, dramatic rim lighting, vertical 9:16",
+    "negative_prompt": "2D paper cut puppet, flat cartoon, traditional village temple, Rohan, Meera, Acharya, Shishya, watermark, blurry face, distorted hands, extra fingers, misspelled Devanagari text",
+    "color_palette": {
+      "bg_night": "#0D1119",
+      "royal_gold": "#F5C443",
+      "banner_crimson": "#9E1B24",
+      "cyber_blue": "#29A8FF",
+      "dashanan_red": "#FF2E3A"
+    },
+    "poster_badge_style": "Thin outer golden border frame, small circular gold-outlined 'RT' badge in top-right corner, sleek crimson-and-gold top pill banner, bold glowing golden headline near bottom, '@rochak.tales' handle at bottom center"
+  },
+  "characters": [
+    {
+      "id": "RAGHAV",
+      "display_name_hi": "राघव",
+      "role": "Exiled Prince & Cyber Archer of Neo-Kosala",
+      "gender": "male",
+      "voice_direction": "Calm, noble, resolute deep Indian male voice",
+      "weapon": "Kodanda-X (matte-black & gold plasma rail-bow firing golden lightning arrows)",
+      "appearance": "Handsome determined Indian young man (early-to-mid 20s), messy dark-brown/black hair, sharp amber-gold eyes, subtle cheek battle scratch, glowing golden holographic tilak circuit emblem on his forehead, wearing sleek dark navy/black and royal-gold futuristic armored trench coat with glowing golden cybernetic circuit lines and gauntlets.",
+      "image_generation_prompt": "RAGHAV, anime hero handsome Indian prince in cyberpunk Year 2099, messy dark brown hair, intense amber eyes, glowing golden holographic tilak circuit mark on forehead, wearing sleek black-and-royal-gold armored futuristic trench coat with luminous gold circuit gauntlets, drawing high-tech matte-black and gold plasma rail-bow Kodanda-X crackling with a blazing golden lightning energy arrow, heavy night rain, Neo-Kosala neon skyline, crisp cel-shaded anime art, vertical 9:16",
+      "reference_cover": "Part 1 Cover & Part 2 Cover"
+    },
+    {
+      "id": "LAKSHYA",
+      "display_name_hi": "लक्ष्या",
+      "role": "Fierce Younger Brother & Cyber Blade Warrior",
+      "gender": "male",
+      "voice_direction": "Bold, fiery, fast protective younger brother tone",
+      "weapon": "Electro-Blade / Mercury Blade (sleek glowing cyan-silver cyber katana)",
+      "appearance": "Athletic fierce young Indian warrior (early 20s) with spiky jet-black hair, intense dark eyes, sleek charcoal-and-silver futuristic tactical armor with glowing electric-cyan shoulder trim and glowing mercury electro-blade.",
+      "image_generation_prompt": "LAKSHYA, cyberpunk anime warrior younger Indian male early 20s, spiky black hair, determined fierce expression, wearing sleek charcoal and silver futuristic cyber armor with glowing cyan trim, wielding a glowing electric-blue mercury energy katana blade cutting through rain, dark sci-fi Dandaka Dead-Zone background, crisp cel-shaded anime art, vertical 9:16"
+    },
+    {
+      "id": "SIYA",
+      "display_name_hi": "सिया",
+      "role": "Brilliant Quantum Architect & Strategic Heart",
+      "gender": "female",
+      "voice_direction": "Intelligent, poised, warm yet fearless Indian female voice",
+      "weapon": "Quantum Defense Shield & holographic firewall gauntlet",
+      "appearance": "Graceful sharp-eyed young Indian woman (early 20s), long flowing dark hair with subtle glowing gold-cyan cyber hairpin, wearing elegant futuristic ivory-gold-and-teal armored cloak suit with holographic golden data bracelets projecting a hexagonal quantum shield.",
+      "image_generation_prompt": "SIYA, cyberpunk anime heroine graceful Indian woman early 20s, long dark flowing hair with minimalist glowing golden cyber hairpin, luminous intelligent eyes, wearing sleek ivory-gold and teal futuristic armored attire, projecting translucent hexagonal golden-cyan quantum energy shields from glowing holographic wrist gauntlets, rainy neon Neo-Kosala night skyline, crisp cel-shaded anime art, vertical 9:16"
+    },
+    {
+      "id": "DASHANAN",
+      "display_name_hi": "दशनान",
+      "role": "Ten-Headed AI Overlord of Lanka-09",
+      "gender": "male_ai",
+      "voice_direction": "Echoing multi-layered robotic-imperial menacing voice",
+      "weapon": "Lanka-09 Drone Swarm, Nano-bots & 10 Holographic Surveillance Heads",
+      "appearance": "Colossal biomechanical dark-obsidian armored overlord with crimson neon core eyes and ten floating holographic red/gold demonic AI masks/heads fanned behind his crown like a digital halo, commanding orbital drones in dark crimson lightning.",
+      "image_generation_prompt": "DASHANAN, terrifying cyberpunk anime villain ten-headed AI overlord of Lanka-09, colossal obsidian-black and crimson armored cybernetic titan, glowing bright red eyes, crowned by a wide halo of ten holographic glowing crimson-red demonic AI face projections floating behind his shoulders, stormy red lightning over dark futuristic citadel Lanka-09, crisp cel-shaded anime art, vertical 9:16"
+    },
+    {
+      "id": "KAIKEYI",
+      "display_name_hi": "कैकेयी",
+      "role": "High Council Chief Architect (Exile Override Protocol)",
+      "gender": "female",
+      "voice_direction": "Cold, regal, calculated political mastermind voice",
+      "weapon": "High Council Override Protocol & Satellite Grid Control",
+      "appearance": "Regal sharp-featured Indian woman (40s) with sleek pinned dark hair, glowing crimson digital tiara/visor accent, wearing imposing dark-crimson, obsidian, and royal-gold futuristic cyber-saree armored coat surrounded by red holographic override consoles.",
+      "image_generation_prompt": "KAIKEYI, regal manipulative cyberpunk anime antagonist woman 40s, sleek dark hair with glowing crimson metallic crown accent, wearing luxurious dark-crimson and gold futuristic armored royal coat standing before giant glowing red holographic city control screens, cold confident expression, Neo-Kosala High Council chamber, crisp cel-shaded anime art, vertical 9:16"
+    }
+  ],
+  "locations": [
+    {
+      "id": "NEO_KOSALA_SKYLINE",
+      "name": "न्यू-कोसला 2099 (स्वर्ग जैसी सुनहरी नगरी)",
+      "image_generation_prompt": "breathtaking futuristic Indian cyberpunk metropolis Neo-Kosala year 2099 at night, monumental golden temple-inspired megaskyscrapers glowing with warm gold and cyan holographic arches, flying transit streams, rain reflections, anime background art, no characters, vertical 9:16"
+    },
+    {
+      "id": "DANDAKA_DEADZONE",
+      "name": "दण्डक डेड-ज़ोन",
+      "image_generation_prompt": "dark atmospheric cyberpunk wasteland forest Dandaka Dead-Zone, twisted cybernetic metallic trees shrouded in toxic misty neon fog, shattered surveillance towers, ominous red drone searchlights cutting through heavy rain, anime background art, no characters, vertical 9:16"
+    },
+    {
+      "id": "LANKA_09_CITADEL",
+      "name": "लंका-09 एआई दुर्ग",
+      "image_generation_prompt": "massive menacing dark-obsidian cyberpunk fortress city Lanka-09 rising under crimson storm clouds, glowing red server spires, swarms of dark surveillance drones in the sky, red lightning flashes, anime background art, no characters, vertical 9:16"
+    }
+  ],
+  "posted_drive_videos": [
+    {
+      "part": 1,
+      "drive_id": "1-DKMhFmeg7xmMMFwDWPV3EMDmnJ4a0UW",
+      "filename": "Neo-Kosala Part 1 - Swarg Jaisi Nagri Aur Dashanan #Shorts.mp4"
+    },
+    {
+      "part": 2,
+      "drive_id": "1GU7PwX4ML-N62wQKo8-RdU2epYhv3nAV",
+      "filename": "Neo-Kosala Part 2 - Exile Protocol Aur Lanka-09 Drone #Shorts.mp4"
+    },
+    {
+      "part": 3,
+      "drive_id": "1LPimgxsa2siWK6DY0X4QMSh-C7GZ3cLa",
+      "filename": "Neo-Kosala Part 3 - Dandaka Ambush Aur Dashanan #Shorts.mp4"
+    },
+    {
+      "part": 4,
+      "drive_id": "1E3wSrvzcSeXhiZD35rrA19ecDIQuVCBx",
+      "filename": "Neo-Kosala Part 4 - Lanka-09 Drop Aur Siya Ka Raaz #Shorts.mp4"
+    },
+    {
+      "part": 5,
+      "drive_id": "1-P82Neq7Zzh3TcjvvEwLvd-oU7YbnTGy",
+      "filename": "Neo-Kosala Part 5 - Aakhiri Pal Aur Signal Fracture #Shorts.mp4"
+    }
+  ]
+}
