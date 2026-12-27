@@ -58,8 +58,19 @@ def list_drive_mp4s_via_api(folder_id, api_key):
 def list_drive_mp4s_via_public_page(folder_id):
     """Fallback listing for a public Drive folder without needing a Drive API key."""
     url = f"https://drive.google.com/embeddedfolderview?id={folder_id}#list"
-    r = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
-    r.raise_for_status()
+    last_err = None
+    r = None
+    for attempt in range(1, 4):
+        try:
+            r = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
+            r.raise_for_status()
+            break
+        except Exception as exc:
+            last_err = exc
+            print(f"Drive list attempt {attempt}/3 failed ({exc}), retrying...")
+            time.sleep(3 * attempt)
+    if r is None:
+        raise last_err
     files = []
     seen = set()
     # Match embeddedfolderview entry blocks
@@ -80,19 +91,27 @@ def list_drive_mp4s_via_public_page(folder_id):
 
 def download_drive_file(file_id, dst_path):
     url = f"https://drive.usercontent.google.com/download?id={file_id}&export=download&confirm=t"
-    with requests.get(url, stream=True, timeout=120, allow_redirects=True) as r:
-        r.raise_for_status()
-        ct = r.headers.get("Content-Type", "")
-        if "text/html" in ct.lower():
-            raise RuntimeError(
-                f"Google Drive returned HTML instead of MP4 for file {file_id}. "
-                "Make sure the folder and files are shared as 'Anyone with the link: Viewer'."
-            )
-        with open(dst_path, "wb") as f:
-            for chunk in r.iter_content(chunk_size=1024 * 256):
-                if chunk:
-                    f.write(chunk)
-    return dst_path
+    last_err = None
+    for attempt in range(1, 4):
+        try:
+            with requests.get(url, stream=True, timeout=180, allow_redirects=True) as r:
+                r.raise_for_status()
+                ct = r.headers.get("Content-Type", "")
+                if "text/html" in ct.lower():
+                    raise RuntimeError(
+                        f"Google Drive returned HTML instead of MP4 for file {file_id}. "
+                        "Make sure the folder and files are shared as 'Anyone with the link: Viewer'."
+                    )
+                with open(dst_path, "wb") as f:
+                    for chunk in r.iter_content(chunk_size=1024 * 256):
+                        if chunk:
+                            f.write(chunk)
+            return dst_path
+        except Exception as exc:
+            last_err = exc
+            print(f"Drive download attempt {attempt}/3 failed for {file_id} ({exc}), retrying...")
+            time.sleep(4 * attempt)
+    raise last_err
 
 
 def find_matching_cover(folder_id, video_name, api_key):
