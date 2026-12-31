@@ -13,8 +13,8 @@ on:
         default: "true"
   schedule:
         # Trigger ~30 min early to absorb GitHub free-tier lag (targets ~2:00 PM & ~5:00 PM IST)
-    - cron: "0 8 * * *"
-    - cron: "0 11 * * *"
+    - cron: "20 8 * * *"
+    - cron: "20 11 * * *"
     
 
 permissions:
