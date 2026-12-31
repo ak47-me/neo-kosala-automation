@@ -69,18 +69,59 @@ def save_posted(posted_map):
     STATE_PATH.write_text(json.dumps(posted_map, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+PART_RE = re.compile(r"(?:part|ep|episode)\s*[-_]?\s*(\d+)", re.I)
+
+
+def extract_part_number(name):
+    """Return integer Part/Ep/Episode number if present, otherwise None."""
+    m = PART_RE.search(name or "")
+    return int(m.group(1)) if m else None
+
+
+def video_sort_key(item):
+    """Sort strictly by lowest Part N first, then oldest createdTime, then filename."""
+    name = item.get("name", "")
+    part_num = extract_part_number(name)
+    created = item.get("createdTime") or "9999-12-31T23:59:59Z"
+    return (
+        0 if part_num is not None else 1,
+        part_num if part_num is not None else 999999,
+        created,
+        name.lower(),
+    )
+
+
 def list_drive_mp4s_via_api(folder_id, api_key):
     url = "https://www.googleapis.com/drive/v3/files"
-    params = {
-        "q": f"'{folder_id}' in parents and trashed = false and mimeType = 'video/mp4'",
-        "fields": "files(id,name,createdTime,size)",
-        "orderBy": "createdTime asc",
-        "key": api_key,
-        "pageSize": 100,
-    }
-    r = requests.get(url, params=params, timeout=30)
-    r.raise_for_status()
-    return r.json().get("files", [])
+    files = []
+    seen = set()
+    page_token = None
+    while True:
+        params = {
+            "q": f"'{folder_id}' in parents and trashed = false and mimeType = 'video/mp4'",
+            "fields": "nextPageToken,files(id,name,createdTime,size)",
+            "orderBy": "createdTime asc",
+            "key": api_key,
+            "pageSize": 100,
+        }
+        if page_token:
+            params["pageToken"] = page_token
+        r = requests.get(url, params=params, timeout=30)
+        r.raise_for_status()
+        data = r.json()
+        for f in data.get("files", []):
+            fid = f.get("id")
+            name = (f.get("name") or "").strip()
+            if not fid or fid in seen:
+                continue
+            if name.lower().endswith(".mp4") and "[old" not in name.lower():
+                seen.add(fid)
+                files.append(f)
+        page_token = data.get("nextPageToken")
+        if not page_token:
+            break
+    files.sort(key=video_sort_key)
+    return files
 
 
 def list_drive_mp4s_via_public_page(folder_id):
@@ -109,11 +150,7 @@ def list_drive_mp4s_via_public_page(folder_id):
         if name.lower().endswith(".mp4") and "[old" not in name.lower():
             seen.add(fid)
             files.append({"id": fid, "name": name})
-    # Sort naturally so Part 1 < Part 2 < Part 3 < Part 10
-    def sort_key(item):
-        nums = re.findall(r"\d+", item["name"])
-        return [int(n) for n in nums] if nums else [999999]
-    files.sort(key=sort_key)
+    files.sort(key=video_sort_key)
     return files
 
 
@@ -143,18 +180,22 @@ def download_drive_file(file_id, dst_path):
 
 
 def find_matching_cover(folder_id, video_name, api_key):
-    """Optional: look for a Cover PNG/JPG in the same Drive folder matching the Part number."""
-    m = re.search(r"(?:part|ep|episode)\s*[-_]?\s*(\d+)", video_name, re.I)
-    if not m:
-        return None
-    part_num = m.group(1)
+    """Optional: look for a Cover PNG/JPG in the same Drive folder matching the Part number.
+
+    Returns (cover_jpg_path, cover_meta_dict) where cover_meta_dict contains
+    {"id": ..., "name": ...}, or (None, None) when no matching cover is used.
+    """
+    part_num = extract_part_number(video_name)
+    if part_num is None:
+        return None, None
     entries = []
     if api_key:
         r = requests.get(
             "https://www.googleapis.com/drive/v3/files",
             params={
                 "q": f"'{folder_id}' in parents and trashed = false and (mimeType = 'image/png' or mimeType = 'image/jpeg')",
-                "fields": "files(id,name)",
+                "fields": "files(id,name,createdTime)",
+                "orderBy": "createdTime asc",
                 "key": api_key,
                 "pageSize": 100,
             },
@@ -168,23 +209,36 @@ def find_matching_cover(folder_id, video_name, api_key):
             for mm in re.finditer(r'id="entry-([a-zA-Z0-9_-]+)".*?<div class="flip-entry-title">([^<]+)</div>', r.text, re.S):
                 entries.append({"id": mm.group(1), "name": html.unescape(mm.group(2)).strip()})
     pat = re.compile(rf"(?:part|ep|episode)\s*[-_]?\s*0*{part_num}(?!\d)", re.I)
-    for e in entries:
+    candidates = [
+        e for e in entries
+        if (e.get("name") or "").lower().endswith((".png", ".jpg", ".jpeg"))
+        and "[old" not in (e.get("name") or "").lower()
+        and pat.search(e.get("name") or "")
+    ]
+    candidates.sort(
+        key=lambda e: (
+            0 if "cover_final" in e["name"].lower() else 1,
+            0 if e["name"].lower().endswith(".png") else 1,
+            e.get("createdTime") or "9999-12-31T23:59:59Z",
+            e["name"].lower(),
+        )
+    )
+    for e in candidates:
         nm = e["name"].lower()
-        if nm.endswith((".png", ".jpg", ".jpeg")) and pat.search(nm):
-            raw = DOWNLOAD_DIR / f"cover_raw_{e['id']}{Path(nm).suffix}"
-            jpg = DOWNLOAD_DIR / "cover.jpg"
-            try:
-                download_drive_file(e["id"], raw)
-                subprocess.run(
-                    ["ffmpeg", "-y", "-i", str(raw), "-vf", "scale=1080:-2", "-q:v", "3", str(jpg)],
-                    check=True,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                return jpg
-            except Exception as exc:
-                print(f"Note: matching cover skipped ({exc})")
-    return None
+        raw = DOWNLOAD_DIR / f"cover_raw_{e['id']}{Path(nm).suffix}"
+        jpg = DOWNLOAD_DIR / "cover.jpg"
+        try:
+            download_drive_file(e["id"], raw)
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", str(raw), "-vf", "scale=1080:-2", "-q:v", "3", str(jpg)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return jpg, {"id": e["id"], "name": e["name"]}
+        except Exception as exc:
+            print(f"Note: matching cover skipped ({exc})")
+    return None, None
 
 
 def make_caption(filename):
@@ -334,7 +388,11 @@ def main():
     print(f"Next unposted Drive video: {target['name']} (id={fid}) status={rec}")
     mp4_path = DOWNLOAD_DIR / "drive_reel.mp4"
     download_drive_file(fid, mp4_path)
-    cover_jpg = find_matching_cover(FOLDER_ID, target["name"], DRIVE_API_KEY)
+    cover_jpg, cover_meta = find_matching_cover(FOLDER_ID, target["name"], DRIVE_API_KEY)
+    if cover_meta:
+        print(f"Matched cover: {cover_meta['name']} (id={cover_meta['id']})")
+        rec["cover_file_id"] = cover_meta["id"]
+        rec["cover_name"] = cover_meta["name"]
     caption = make_caption(target["name"])
 
     errors = []
